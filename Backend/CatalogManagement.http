@@ -1,0 +1,133 @@
+@baseUrl = https://localhost:7033
+@adminToken = {{adminToken}}
+@managerToken = {{managerToken}}
+@cashierToken = {{cashierToken}}
+@warehouseToken = {{warehouseToken}}
+@categoryId = {{categoryId}}
+@productId = {{productId}}
+@supplierId = {{supplierId}}
+
+### List categories
+GET {{baseUrl}}/api/v1/categories?page=1&pageSize=20&search=&isActive=true
+Authorization: Bearer {{managerToken}}
+
+### Create category
+POST {{baseUrl}}/api/v1/categories
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Pantry",
+  "description": "Shelf-stable goods"
+}
+
+### Get category
+GET {{baseUrl}}/api/v1/categories/{{categoryId}}
+Authorization: Bearer {{managerToken}}
+
+### Update category
+PUT {{baseUrl}}/api/v1/categories/{{categoryId}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "name": "Dry Goods",
+  "description": "Updated description"
+}
+
+### Set category status
+PATCH {{baseUrl}}/api/v1/categories/{{categoryId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### List products
+GET {{baseUrl}}/api/v1/products?page=1&pageSize=20&search=apple&categoryId={{categoryId}}&isActive=true
+Authorization: Bearer {{cashierToken}}
+
+### Create product
+POST {{baseUrl}}/api/v1/products
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "sku": "APPLE-001",
+  "barcode": "1234567890123",
+  "name": "Apple",
+  "description": null,
+  "categoryId": "{{categoryId}}",
+  "sellingPrice": 1500.00
+}
+
+### Get product
+GET {{baseUrl}}/api/v1/products/{{productId}}
+Authorization: Bearer {{cashierToken}}
+
+### Update product
+PUT {{baseUrl}}/api/v1/products/{{productId}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "sku": "APPLE-001",
+  "barcode": "1234567890123",
+  "name": "Apple",
+  "description": null,
+  "categoryId": "{{categoryId}}",
+  "sellingPrice": 1600.00
+}
+
+### Set product status
+PATCH {{baseUrl}}/api/v1/products/{{productId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### List suppliers
+GET {{baseUrl}}/api/v1/suppliers?page=1&pageSize=20&search=&isActive=true
+Authorization: Bearer {{warehouseToken}}
+
+### Create supplier
+POST {{baseUrl}}/api/v1/suppliers
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Example Supplier",
+  "contactName": "Main contact",
+  "phoneNumber": "0900000000",
+  "email": "supplier@example.invalid",
+  "address": "Example address"
+}
+
+### Get supplier
+GET {{baseUrl}}/api/v1/suppliers/{{supplierId}}
+Authorization: Bearer {{warehouseToken}}
+
+### Update supplier
+PUT {{baseUrl}}/api/v1/suppliers/{{supplierId}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "name": "Updated Supplier",
+  "contactName": "Main contact",
+  "phoneNumber": "0900000000",
+  "email": "supplier@example.invalid",
+  "address": "Example address"
+}
+
+### Set supplier status
+PATCH {{baseUrl}}/api/v1/suppliers/{{supplierId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}

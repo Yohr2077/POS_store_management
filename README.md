@@ -29,8 +29,9 @@ Bộ tài liệu trong `docs/` là cơ sở thống nhất để phân tích, th
 
 | Nhóm chức năng | Backend API (`/api/v1`) | Frontend |
 |---|---|---|
-| Đăng nhập JWT, phân quyền theo Role (ADMIN, MANAGER, CASHIER, WAREHOUSE_STAFF) | `auth`, `health` | Trang đăng nhập |
-| Nhân viên và tài khoản | `employees`, `accounts` | Chưa có (trang "Coming soon") |
+| Đăng nhập JWT, phân quyền theo Role (ADMIN, MANAGER, CASHIER, WAREHOUSE_STAFF) | `auth` (gồm `auth/me`), `health` | Trang đăng nhập; menu và route theo Role (trang 403) |
+| Hồ sơ nhân viên (MANAGER) | `employees` | Trang Nhân viên (`/employees`) |
+| Tài khoản đăng nhập (ADMIN) | `accounts`, `accounts/available-employees` | Trang Tài khoản (`/accounts`), chọn nhân viên từ danh sách khi tạo tài khoản |
 | Danh mục, sản phẩm, nhà cung cấp | `categories`, `products`, `suppliers` | Có |
 | Nhập hàng, nhận hàng theo lô (hạn sử dụng) | `purchases`, `receivings` | Có |
 | Tồn kho theo lô, lịch sử nhập/xuất | `inventory` | Có |
@@ -39,6 +40,28 @@ Bộ tài liệu trong `docs/` là cơ sở thống nhất để phân tích, th
 | Khách hàng, trả hàng/hoàn tiền, ca thu ngân, khuyến mãi, báo cáo | Chưa triển khai | Chưa triển khai |
 
 Database có **11 migration**, mới nhất là `20261201073833_AddSalesAndSaleStockMovements` (bảng `SalesOrders`, `SalesOrderLines`, `SalesOrderLineLots`, `Payments`; `StockMovements` có `MovementType` RECEIPT/SALE). `QuantityChange` luôn dương; chiều nhập/xuất do `MovementType` quyết định.
+
+## Phân quyền tóm tắt
+
+Chi tiết trong `docs/07-roles-permissions.md`.
+
+| Role | Được làm |
+|---|---|
+| `ADMIN` | Chỉ quản lý tài khoản đăng nhập: tạo tài khoản, đổi email, đổi Role, khóa/mở khóa, reset mật khẩu người khác. Không có quyền nghiệp vụ và không xem trang Nhân viên. |
+| `MANAGER` | Quản lý hồ sơ nhân viên (họ tên, số điện thoại, khóa/mở khóa hồ sơ) và toàn bộ nghiệp vụ cửa hàng. Không xem email, Role hay mật khẩu. |
+| `CASHIER` | POS và lịch sử bán hàng của mình; xem sản phẩm. |
+| `WAREHOUSE_STAFF` | Nhập hàng (nháp, ghi nhận số lượng thực nhận), xem tồn kho; không xác nhận nhập hàng. |
+
+Quy trình thêm nhân viên mới:
+
+1. MANAGER tạo hồ sơ trên trang Nhân viên (chỉ họ tên và số điện thoại).
+2. ADMIN mở trang Tài khoản → "Tạo tài khoản", chọn nhân viên trong danh sách (chỉ gồm hồ sơ đang hoạt động và chưa có tài khoản, tối đa 100), nhập email, mật khẩu và Role.
+
+Quy tắc:
+
+- Một Employee có thể chưa có User; một User luôn gắn với đúng một Employee; mỗi Employee có tối đa một User.
+- Trạng thái hồ sơ (`Employees.IsActive`) và trạng thái tài khoản (`Users.IsActive`) độc lập. Đăng nhập chỉ xét trạng thái tài khoản; nhân viên có hồ sơ bị khóa vẫn đăng nhập được nhưng không dùng được POS.
+- Không được khóa hoặc hạ Role ADMIN cuối cùng đang hoạt động.
 
 ## Cấu trúc repository
 
@@ -50,7 +73,6 @@ Database có **11 migration**, mới nhất là `20261201073833_AddSalesAndSaleS
 | `Frontend/` | Ứng dụng React (Vite) |
 | `docs/` | Tài liệu nghiệp vụ, thiết kế, quyết định và script database |
 | `diagrams/` | Sơ đồ luồng nghiệp vụ (draw.io) |
-| `tools/agent-bridge/` | Tài liệu giao thức làm việc với agent |
 
 ## Yêu cầu môi trường
 
@@ -142,7 +164,7 @@ Dùng `Backend.Seed` theo `docs/10-seed-admin-operations.md`, với kết nối 
 - Mật khẩu: 15–128 ký tự ASCII in được, không có khoảng trắng.
 - Seed không bao giờ ghi đè tài khoản có email đã tồn tại.
 - Khi nhập mật khẩu: tắt Caps Lock, bật NumLock, dùng hàng số phía trên (không dùng numpad), chuyển bộ gõ tiếng Việt sang English, chỉ sửa bằng Backspace. Trình đọc mật khẩu của Seed bỏ qua phím không tạo ký tự và phím điều hướng.
-- Sau khi đăng nhập được, đổi mật khẩu qua API `POST /api/v1/accounts/{userId}/password-reset` thay vì sửa `PasswordHash` trong SQL.
+- Không sửa `PasswordHash` trực tiếp trong SQL. Mật khẩu của một tài khoản được ADMIN khác đặt lại trên trang Tài khoản (`POST /api/v1/accounts/{userId}/password-reset`); ADMIN không tự đặt lại mật khẩu của chính mình qua endpoint này và chưa có chức năng tự đổi mật khẩu.
 
 ## Kiểm thử
 
@@ -163,7 +185,9 @@ npm run lint
 npm run test
 ```
 
-Kết quả gần nhất: Backend offline 191/191, SQL Server 50/50, Frontend 101/101 (16 file test); build và lint không có cảnh báo.
+Kết quả gần nhất (Task 8.5.15.1): Backend offline 227/227 (bộ SQL Server bị bỏ qua vì không đặt biến kết nối), Frontend 141/141 (19 file test); Backend build, Frontend build và lint không có cảnh báo. Bộ test SQL Server (50/50) chưa chạy lại kể từ khi tách quyền ở Task 8.5.13.
+
+Lưu ý: khi Backend đang chạy, file trong `Backend\bin` bị khóa nên `dotnet build`/`dotnet test` sẽ lỗi. Dừng Backend trước, hoặc build test vào thư mục riêng trong repository, ví dụ `--artifacts-path Backend.Tests\bin\artifacts`.
 
 ## Danh mục tài liệu
 
@@ -179,14 +203,3 @@ Kết quả gần nhất: Backend offline 191/191, SQL Server 50/50, Frontend 10
 10. `docs/10-seed-admin-operations.md` – Vận hành Seed tạo ADMIN.
 11. `docs/decision-log.md` và `docs/decisions/` – Nhật ký quyết định.
 12. `docs/database/` – Script SQL (migration idempotent, tạo login ứng dụng).
-13. `.github/copilot-instructions.md` – Hướng dẫn Copilot.
-
-## Quy ước trạng thái
-
-- **Đã thống nhất:** Có thể triển khai theo nội dung này.
-- **Đề xuất:** Phương án hợp lý nhưng cần chủ dự án xác nhận.
-- **TBD:** Chưa có đủ thông tin; Agent phải hỏi, không tự suy đoán.
-
-## Cách sử dụng tài liệu
-
-Đọc `README.md` và `.github/copilot-instructions.md` trước. Sau đó đọc các tài liệu trong `docs/` theo thứ tự số. Khi có thay đổi nghiệp vụ, cập nhật tài liệu trước hoặc cùng lúc với code.

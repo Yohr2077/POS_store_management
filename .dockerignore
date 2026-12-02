@@ -1,0 +1,60 @@
+# BaoMart - root Docker build context filter.
+# The Backend image needs only NuGet.Config and Backend/ (see Backend/Dockerfile).
+
+# Version control, IDE and editor files
+.git
+.gitignore
+.gitattributes
+.vs
+.vscode
+.idea
+**/*.user
+**/*.suo
+**/*.swp
+**/.DS_Store
+
+# Build output and dependencies
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/TestResults
+
+# Secrets and local environment files (never part of an image)
+**/.env
+**/.env.*
+**/secrets.json
+**/usersecrets
+**/*.pfx
+**/*.p12
+**/*.key
+**/*.pem
+**/*.connection
+
+# Logs and temporary files
+**/*.log
+**/*.tmp
+**/*.temp
+**/*.bak
+
+# Projects and folders not needed to build the Backend image
+Backend.Tests
+Backend.Seed
+ValidationSmoke
+tools
+docs
+diagrams
+.github
+
+# Developer-only files inside Backend/ (not used by the published application)
+Backend/Properties/launchSettings.json
+**/*.http
+**/*.md
+
+# Docker files themselves
+**/Dockerfile*
+**/.dockerignore
+**/compose*.yaml
+**/compose*.yml
+**/docker-compose*.yml
+**/docker-compose*.yaml

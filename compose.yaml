@@ -1,0 +1,97 @@
+# BaoMart - Docker Compose: Frontend (Nginx + React), Backend (ASP.NET Core 10) and, from DOCKER-07B-1,
+# a new persistent SQL Server (baomart-sql) that is not used by the Backend yet.
+#
+# The Backend keeps using the existing SQL Server container "sql1" on the host through
+# host.docker.internal,1432 (see BAOMART_DB_CONNECTION_STRING in .env.example). sql1 is never managed here.
+#
+# Secrets are never written here. Compose reads them from the environment or from a local .env file
+# (git-ignored, created by the operator from .env.example). Compose stops with an error if one is missing.
+#
+# Browser -> http://127.0.0.1:8080 -> baomart-frontend (Nginx) --/api/--> baomart-backend:8080
+#         -> host.docker.internal,1432 -> sql1 (unchanged)
+#
+# Usage (only after review):  docker compose up -d --build
+# This file never runs migrations or Backend.Seed.
+
+name: baomart
+
+services:
+  baomart-backend:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    image: baomart-backend:local
+    container_name: baomart-backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: ${BAOMART_DB_CONNECTION_STRING:?Set BAOMART_DB_CONNECTION_STRING (see .env.example)}
+      Jwt__SigningKey: ${BAOMART_JWT_SIGNING_KEY:?Set BAOMART_JWT_SIGNING_KEY (see .env.example)}
+    # Makes host.docker.internal resolve to the host on every Docker engine (Docker Desktop provides it already).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # No "ports": the Backend is reachable only from baomart-net (through the Frontend's /api/ proxy).
+    restart: unless-stopped
+    networks:
+      - baomart-net
+
+  baomart-frontend:
+    build:
+      context: .
+      dockerfile: Frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    image: baomart-frontend:local
+    container_name: baomart-frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      baomart-backend:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - baomart-net
+
+  # Phase 2 (DOCKER-07B-1): new persistent SQL Server for BaoMart. Not used by the Backend yet; the
+  # database is restored and the Backend switched only in later, separately approved tasks.
+  # Start it on its own:  docker compose up -d baomart-sql
+  baomart-sql:
+    # Fixed tag, same digest and version as sql1 (16.0.4305.5); never a floating tag such as 2022-latest.
+    image: mcr.microsoft.com/mssql/server:2022-CU27-GDR1-ubuntu-22.04
+    container_name: baomart-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${BAOMART_SQL_SA_PASSWORD:?Set BAOMART_SQL_SA_PASSWORD (see .env.example)}
+    ports:
+      # Administration from this machine only (SSMS/sqlcmd). The Backend will use baomart-sql:1433 on baomart-net.
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - baomart-sql-data:/var/opt/mssql
+      # Verified BaoMart backups, read-only inside the container (used by the later restore task).
+      - "E:/DEV/backups/BaoMart:/backups:ro"
+    # Readiness: SELECT 1 as sa. "$$" makes Compose pass "$MSSQL_SA_PASSWORD" literally, so the password is
+    # expanded only inside the container and handed to sqlcmd through SQLCMDPASSWORD (not on the command line).
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -l 5 -Q \"SET NOCOUNT ON; SELECT 1\" -o /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - baomart-net
+
+networks:
+  # User-defined bridge network (not Docker's default "bridge"). Not "internal: true", because the
+  # Backend must reach SQL Server on the host through host.docker.internal.
+  baomart-net:
+    name: baomart-net
+    driver: bridge
+
+volumes:
+  # Created once by hand (docker volume create baomart-sql-data). "external: true" means Compose never
+  # creates or removes it, so "docker compose down -v" cannot delete the BaoMart data.
+  baomart-sql-data:
+    external: true
+    name: baomart-sql-data

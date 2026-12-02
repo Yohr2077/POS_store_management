@@ -12,3 +12,7 @@
 .vs/
 .idea/
 .DS_Store
+
+# Agent tooling (local only)
+tools/agent-bridge/
+AGENT.md

@@ -143,6 +143,7 @@ export function ProductFormModal({ product, categories, onClose, onSaved }: Prod
             id="product-sku"
             value={values.sku}
             maxLength={50}
+            placeholder="Ví dụ: NUOC-SUOI-500ML"
             onChange={(event) => setValue('sku', event.target.value)}
             className={inputClass(Boolean(errors.sku))}
             {...describedBy('product-sku', errors.sku)}
@@ -153,6 +154,7 @@ export function ProductFormModal({ product, categories, onClose, onSaved }: Prod
             id="product-barcode"
             value={values.barcode}
             maxLength={100}
+            placeholder="Ví dụ: 8934588012345"
             onChange={(event) => setValue('barcode', event.target.value)}
             className={inputClass(Boolean(errors.barcode))}
             {...describedBy('product-barcode', errors.barcode)}
@@ -164,6 +166,7 @@ export function ProductFormModal({ product, categories, onClose, onSaved }: Prod
               id="product-name"
               value={values.name}
               maxLength={200}
+              placeholder="Ví dụ: Nước suối Aquafina 500ml"
               onChange={(event) => setValue('name', event.target.value)}
               className={inputClass(Boolean(errors.name))}
               {...describedBy('product-name', errors.name)}
@@ -225,6 +228,7 @@ export function ProductFormModal({ product, categories, onClose, onSaved }: Prod
           <input
             id="product-price"
             inputMode="decimal"
+            placeholder="Ví dụ: 25000"
             value={values.sellingPrice}
             onChange={(event) => setValue('sellingPrice', event.target.value)}
             className={`${inputClass(Boolean(errors.sellingPrice))} text-right tabular-nums`}
@@ -238,6 +242,7 @@ export function ProductFormModal({ product, categories, onClose, onSaved }: Prod
               value={values.description}
               rows={2}
               maxLength={500}
+              placeholder="Ví dụ: Chai nhựa 500ml, thùng 24 chai"
               onChange={(event) => setValue('description', event.target.value)}
               className={inputClass(Boolean(errors.description))}
               {...describedBy('product-description', errors.description)}

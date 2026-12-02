@@ -25,6 +25,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Backend\Backend.csproj" />
     <ProjectReference Include="..\Backend.Seed\Backend.Seed.csproj" />
+    <ProjectReference Include="..\Backend.DemoSeed\Backend.DemoSeed.csproj" />
   </ItemGroup>
 
 </Project>

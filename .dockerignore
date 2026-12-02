@@ -1,5 +1,6 @@
 # BaoMart - root Docker build context filter.
-# The Backend image needs only NuGet.Config and Backend/ (see Backend/Dockerfile).
+# The Backend image needs only NuGet.Config and Backend/ (see Backend/Dockerfile); the demo data image
+# (compose.demo.yaml) also needs Backend.DemoSeed/ (see Backend.DemoSeed/Dockerfile).
 
 # Version control, IDE and editor files
 .git

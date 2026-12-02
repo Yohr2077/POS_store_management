@@ -1,0 +1,114 @@
+# BaoMart - DEMO stack with sample data (docs/demo/DEMO_DATA.md). Independent of compose.yaml.
+#
+#   docker compose -f compose.demo.yaml up -d --build
+#   open http://localhost:8081   (e.g. manager@demo.baomart.local / BaoMart-Demo-2026!)
+#
+# Start again from scratch (deletes ONLY the demo volume baomart-demo-sql-data):
+#   docker compose -f compose.demo.yaml down -v
+#
+# PUBLIC DEMO VALUES: every password and key in this file is published in the repository on purpose.
+# They protect nothing and must never be used anywhere else. Ports are bound to 127.0.0.1 only.
+#
+# Separation from the real stack (compose.yaml, project "baomart"):
+#   project baomart-demo, containers baomart-demo-*, network baomart-demo-net,
+#   volume baomart-demo-sql-data (not external), ports 8081 (web) and 1434 (SQL Server).
+# This file never touches baomart-sql, baomart-sql-data, sql1 or any database other than BaoMartDemo.
+#
+# Startup order: SQL Server healthy -> demo-init (one-shot: create database BaoMartDemo, apply migrations,
+# create login BaoMartApp, load the demo data, run the checks) -> backend -> frontend.
+# Running "up" again is safe: demo-init only re-checks existing demo data.
+
+name: baomart-demo
+
+x-demo-app-connection: &demo-app-connection
+  "Server=baomart-demo-sql,1433;Database=BaoMartDemo;User ID=BaoMartApp;Password=BaoMart-Demo-App-2026!;Encrypt=True;TrustServerCertificate=True"
+
+services:
+  demo-sql:
+    # Same fixed tag as the real stack (SQL Server 2022 CU27, 16.0.4305.5).
+    image: mcr.microsoft.com/mssql/server:2022-CU27-GDR1-ubuntu-22.04
+    container_name: baomart-demo-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: "BaoMart-Demo-Sa-2026!"
+    ports:
+      - "127.0.0.1:1434:1433"
+    volumes:
+      - baomart-demo-sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -l 5 -Q \"SET NOCOUNT ON; SELECT 1\" -o /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - baomart-demo-net
+
+  demo-init:
+    build:
+      context: .
+      dockerfile: Backend.DemoSeed/Dockerfile
+    image: baomart-demo-seed:local
+    container_name: baomart-demo-init
+    environment:
+      ConnectionStrings__DefaultConnection: *demo-app-connection
+      # Administrator login of the DEMO server only: creates the database, migrations and BaoMartApp.
+      BAOMART_DEMO_ADMIN_CONNECTION: "Server=baomart-demo-sql,1433;Database=master;User ID=sa;Password=BaoMart-Demo-Sa-2026!;Encrypt=True;TrustServerCertificate=True"
+    depends_on:
+      demo-sql:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - baomart-demo-net
+
+  demo-backend:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+    image: baomart-demo-backend:local
+    container_name: baomart-demo-backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: *demo-app-connection
+      # Base64 of a 32-byte public demo string. Tokens signed with it are worthless outside this demo.
+      Jwt__SigningKey: "QmFvTWFydC1wdWJsaWMtZGVtby1qd3Qta2V5LTAwMDE="
+    depends_on:
+      demo-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks:
+      baomart-demo-net:
+        # Frontend/nginx.conf proxies /api/ to http://baomart-backend:8080; this alias exists only
+        # on baomart-demo-net, so it never reaches the real backend on baomart-net.
+        aliases:
+          - baomart-backend
+
+  demo-frontend:
+    build:
+      context: .
+      dockerfile: Frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    image: baomart-demo-frontend:local
+    container_name: baomart-demo-frontend
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      demo-backend:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - baomart-demo-net
+
+networks:
+  baomart-demo-net:
+    name: baomart-demo-net
+    driver: bridge
+
+volumes:
+  # Created and removed by Compose with this project ("down -v" deletes it). Demo data only.
+  baomart-demo-sql-data:
+    name: baomart-demo-sql-data

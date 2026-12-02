@@ -78,10 +78,119 @@ Quy tắc:
 
 - .NET SDK 10 và công cụ `dotnet-ef` 10.
 - Node.js và npm (cho Frontend).
-- SQL Server 2022. Môi trường phát triển hiện dùng Docker container `sql1`, cổng host `1432`.
+- SQL Server 2022. Môi trường phát triển hiện dùng Docker container `baomart-sql`, cổng `127.0.0.1:1433` (xem mục "Chạy bằng Docker").
 - HTTPS dev certificate đã được tin cậy: `dotnet dev-certs https --check --trust`.
+- Docker Desktop (Docker Compose v2), nếu chạy bằng Docker.
 
-> **Lưu ý:** container `sql1` hiện không gắn volume. Xóa container sẽ mất toàn bộ database và login SQL. Luôn giữ bản sao backup ở ngoài container.
+## Chạy bản demo (có sẵn dữ liệu)
+
+Cách nhanh nhất để xem BaoMart: một lệnh Docker dựng SQL Server, database, Backend, Frontend và nạp dữ liệu mẫu. Chỉ cần Docker Desktop, không cần `.env` hay cài .NET/Node.js.
+
+```powershell
+docker compose -f compose.demo.yaml up -d --build
+```
+
+Lần đầu mất vài phút để build image và nạp dữ liệu. Sau đó mở `http://localhost:8081` và đăng nhập. Mọi tài khoản dùng chung mật khẩu `BaoMart-Demo-2026!`:
+
+| Email | Role |
+|---|---|
+| `admin@demo.baomart.local` | ADMIN |
+| `manager@demo.baomart.local` | MANAGER |
+| `cashier1@demo.baomart.local` | CASHIER |
+| `cashier2@demo.baomart.local` | CASHIER |
+| `warehouse@demo.baomart.local` | WAREHOUSE_STAFF |
+
+Dữ liệu mẫu được tính theo ngày nạp: 6 danh mục, 5 nhà cung cấp, 30 sản phẩm, 10 đơn nhập và 120 đơn bán trong 30 ngày trước đó. Có sẵn các tình huống: lô đã hết hạn còn tồn, lô sắp hết hạn, hàng bán hết, phiếu nhận chờ xác nhận. Chi tiết và kịch bản demo theo từng Role: [docs/demo/DEMO_DATA.md](docs/demo/DEMO_DATA.md).
+
+| Việc | Lệnh |
+|---|---|
+| Xem tiến trình nạp dữ liệu | `docker logs baomart-demo-init` (kết thúc bằng 14 dòng `PASS` và `Done.`) |
+| Dừng (giữ dữ liệu) | `docker compose -f compose.demo.yaml stop` |
+| Chạy lại | `docker compose -f compose.demo.yaml start` |
+| Xóa và nạp lại dữ liệu mới theo ngày hôm nay | `docker compose -f compose.demo.yaml down -v`, rồi chạy lại lệnh `up` ở trên |
+
+> **Lưu ý**
+>
+> - Bản demo dùng cổng `8081` (web) và `1434` (SQL Server), chỉ mở trên `127.0.0.1`. Bản demo chạy độc lập với stack chính ở mục dưới: tên container, network và volume đều khác.
+> - Mật khẩu, khóa JWT và mật khẩu `sa` trong `compose.demo.yaml` được công khai có chủ đích, chỉ dùng cho bản demo. Không dùng lại ở bất kỳ đâu.
+> - `down -v` với `compose.demo.yaml` chỉ xóa volume demo `baomart-demo-sql-data`.
+> - Dữ liệu không tự làm mới theo ngày. Vài ngày sau, lô "sắp hết hạn" sẽ thành "đã hết hạn"; muốn có dữ liệu mới thì xóa và nạp lại.
+
+## Chạy bằng Docker
+
+Docker Compose chạy ba container trên network `baomart-net`:
+
+| Container | Vai trò | Cổng trên máy |
+|---|---|---|
+| `baomart-frontend` | Nginx phục vụ React và chuyển tiếp `/api/` tới Backend | `127.0.0.1:8080` |
+| `baomart-backend` | ASP.NET Core API | Không mở ra máy (chỉ truy cập qua Frontend) |
+| `baomart-sql` | SQL Server 2022, dữ liệu nằm trong volume `baomart-sql-data` | `127.0.0.1:1433` (quản trị) |
+
+Chi tiết: [docs/docker/ARCHITECTURE.md](docs/docker/ARCHITECTURE.md) (kiến trúc) và [docs/docker/ENVIRONMENT.md](docs/docker/ENVIRONMENT.md) (biến môi trường và secret).
+
+> **Cảnh báo**
+>
+> - Không chạy `docker compose down -v`, `docker volume rm` hoặc `docker volume prune` khi chưa kiểm tra: volume `baomart-sql-data` chứa toàn bộ dữ liệu.
+> - Không commit file `.env`.
+> - Backend không tự chạy migration khi khởi động.
+
+### Lần đầu
+
+Chạy tại thư mục gốc repository:
+
+1. Tạo volume dữ liệu (một lần duy nhất; `compose.yaml` khai báo volume này là `external`):
+
+   ```powershell
+   docker volume create baomart-sql-data
+   ```
+
+2. Tạo `.env` từ mẫu, rồi mở bằng editor và điền ba biến `BAOMART_DB_CONNECTION_STRING`, `BAOMART_JWT_SIGNING_KEY`, `BAOMART_SQL_SA_PASSWORD`:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Connection string của Backend trong Docker phải trỏ tới `baomart-sql,1433` (dòng mẫu trong `.env.example` còn ghi `host.docker.internal,1432`, là cấu hình cũ):
+
+   ```text
+   BAOMART_DB_CONNECTION_STRING='Server=baomart-sql,1433;Database=BaoMart;User ID=BaoMartApp;Password=<password>;Encrypt=True;TrustServerCertificate=True'
+   ```
+
+   Đặt giá trị trong nháy đơn để Compose không thay ký tự `$` trong mật khẩu. Quy tắc đầy đủ: [docs/docker/ENVIRONMENT.md](docs/docker/ENVIRONMENT.md).
+
+3. Kiểm tra cấu hình (không in giá trị; exit code phải là `0`):
+
+   ```powershell
+   docker compose config --quiet
+   ```
+
+4. Build và chạy:
+
+   ```powershell
+   docker compose up -d --build
+   ```
+
+5. Mở `http://localhost:8080`. Kiểm tra API: `http://localhost:8080/api/v1/health` trả `{"success":true,"status":"healthy"}` (endpoint này không truy cập database).
+
+### Database
+
+Trên volume mới, `baomart-sql` khởi động với SQL Server trống, chưa có database `BaoMart`, chưa có login `BaoMartApp`/`BaoMartMigrationRunner` và chưa có tài khoản đăng nhập ứng dụng. Trước khi đăng nhập được cần:
+
+- Restore `BaoMart` từ một bản backup đã xác minh, rồi tạo lại login với SID gốc; hoặc
+- Tạo database mới, tạo hai login, chạy migration bằng `BaoMartMigrationRunner` (mục "Database và migration", kết nối `127.0.0.1,1433` từ Windows) và tạo ADMIN bằng `Backend.Seed`.
+
+Hướng dẫn từng bước cho hai cách trên chưa được viết. Muốn có ngay một bản chạy được với dữ liệu mẫu, dùng bản demo ở mục "Chạy bản demo".
+
+### Lệnh thường dùng
+
+| Việc | Lệnh |
+|---|---|
+| Xem trạng thái | `docker compose ps` |
+| Xem log Backend | `docker compose logs -f baomart-backend` |
+| Cập nhật sau khi pull code mới | `docker compose up -d --build baomart-backend baomart-frontend` |
+| Áp dụng thay đổi trong `.env` cho Backend | `docker compose up -d --no-deps --force-recreate baomart-backend` |
+| Dừng (giữ container và dữ liệu) | `docker compose stop` |
+| Chạy lại sau khi dừng | `docker compose start` |
 
 ## Tài khoản SQL Server
 
@@ -203,3 +312,5 @@ Lưu ý: khi Backend đang chạy, file trong `Backend\bin` bị khóa nên `dot
 10. `docs/10-seed-admin-operations.md` – Vận hành Seed tạo ADMIN.
 11. `docs/decision-log.md` và `docs/decisions/` – Nhật ký quyết định.
 12. `docs/database/` – Script SQL (migration idempotent, tạo login ứng dụng).
+13. `docs/docker/` – Kiến trúc Docker và biến môi trường.
+14. `docs/demo/` – Đặc tả bộ dữ liệu demo.

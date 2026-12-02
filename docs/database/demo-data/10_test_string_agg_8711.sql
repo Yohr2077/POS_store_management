@@ -92,9 +92,11 @@ BEGIN
     THROW 56110, N'GUARD FAILED: wrong environment for 10_test_string_agg_8711.sql. See the message above.', 1;
 END;
 
+-- PRINT does not accept subqueries (Msg 1046), so the compatibility level is read into a variable first.
+DECLARE @CompatibilityLevel tinyint = (SELECT compatibility_level FROM sys.databases WHERE name = DB_NAME());
 PRINT CONCAT(N'GUARD OK: database=', DB_NAME(), N', login=', ORIGINAL_LOGIN(), N', sysadmin=', IS_SRVROLEMEMBER('sysadmin'), N', SQLCMD mode=on');
 PRINT CONCAT(N'Server: ', REPLACE(LEFT(@@VERSION, CHARINDEX(CHAR(10), @@VERSION + CHAR(10)) - 1), CHAR(13), N''),
-             N' | compatibility level=', (SELECT compatibility_level FROM sys.databases WHERE name = DB_NAME()));
+             N' | compatibility level=', @CompatibilityLevel);
 GO
 
 /* From here on, errors must not end the script: several tests are expected to raise Msg 8711. */

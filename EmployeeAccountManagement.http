@@ -1,0 +1,86 @@
+@baseUrl = https://localhost:7033
+@adminToken = {{adminToken}}
+@managerToken = {{managerToken}}
+@employeeId = {{employeeId}}
+@userId = {{userId}}
+@newPassword = {{newPassword}}
+
+### List employees
+GET {{baseUrl}}/api/v1/employees?page=1&pageSize=25
+Authorization: Bearer {{adminToken}}
+
+### Get an employee
+GET {{baseUrl}}/api/v1/employees/{{employeeId}}
+Authorization: Bearer {{managerToken}}
+
+### Create an employee and login account
+POST {{baseUrl}}/api/v1/employees
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Example Employee",
+  "phoneNumber": "0900000000",
+  "email": "employee@example.invalid",
+  "password": "{{newPassword}}",
+  "roleCode": "CASHIER"
+}
+
+### Update an employee profile
+PUT {{baseUrl}}/api/v1/employees/{{employeeId}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Updated Employee",
+  "phoneNumber": "0900000001"
+}
+
+### Disable an employee and linked account
+PATCH {{baseUrl}}/api/v1/employees/{{employeeId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### Get account details
+GET {{baseUrl}}/api/v1/accounts/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### Change login email
+PUT {{baseUrl}}/api/v1/accounts/{{userId}}/email
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "email": "updated.employee@example.invalid"
+}
+
+### Change account role
+PUT {{baseUrl}}/api/v1/accounts/{{userId}}/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "roleCode": "MANAGER"
+}
+
+### Enable an account and linked employee
+PATCH {{baseUrl}}/api/v1/accounts/{{userId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": true
+}
+
+### Reset another employee's password
+POST {{baseUrl}}/api/v1/accounts/{{userId}}/password-reset
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "password": "{{newPassword}}"
+}

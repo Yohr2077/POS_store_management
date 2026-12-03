@@ -1,4 +1,4 @@
-namespace Backend.DTOs.Auth;
+/namespace Backend.DTOs.Auth;
 
 /// <summary>
 /// Authentication response fields confirmed for the current contract.

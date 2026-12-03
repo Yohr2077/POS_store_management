@@ -1,6 +1,6 @@
 namespace Backend.DTOs.Inventory;
 
-/// <summary>Current on-hand quantity for one product: the sum of its inventory rows.</summary>
+///<summary>Current on-hand quantity for one product: the sum of its inventory rows.</summary>
 public sealed record InventoryResponse(
     Guid ProductId,
     string Sku,
